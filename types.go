@@ -63,7 +63,6 @@ type Directory struct {
 
 	// meta object containing directory metadata
 	Meta struct {
-		AccountHashPrefix       string            `json:"accountHashPrefix"`
 		TermsOfService          string            `json:"termsOfService"`
 		Website                 string            `json:"website"`
 		CaaIdentities           []string          `json:"caaIdentities"`
