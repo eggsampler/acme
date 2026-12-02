@@ -12,13 +12,20 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        go-version: [ '1.11', 'stable' ]
+        # "minimum" tests the Go version declared in go.mod.
+        # "stable" tests the latest Go release.
+        include:
+          - name: minimum
+            go-version-file: go.mod
+          - name: stable
+            go-version: stable
     steps:
       - uses: actions/checkout@v3
-      - name: Set up Go ${{ matrix.go-version }}
+      - name: Set up Go (${{ matrix.name }})
         uses: actions/setup-go@v3
         with:
           go-version: ${{ matrix.go-version }}
+          go-version-file: ${{ matrix.go-version-file }}
       - name: make examples
         run: make examples
 
@@ -26,40 +33,50 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        go-version: [ '1.11', 'stable' ]
+        include:
+          - name: minimum
+            go-version-file: go.mod
+          - name: stable
+            go-version: stable
     steps:
       - uses: actions/checkout@v3
-      - name: Set up Go
+      - name: Set up Go (${{ matrix.name }})
         uses: actions/setup-go@v3
         with:
           go-version: ${{ matrix.go-version }}
-      - name: make pebble ${{ matrix.go-version }}
+          go-version-file: ${{ matrix.go-version-file }}
+      - name: make pebble (${{ matrix.name }})
         run: make pebble
-      - name: Send pebble coverage ${{ matrix.go-version }}
+      - name: Send pebble coverage (${{ matrix.name }})
         uses: shogo82148/actions-goveralls@v1
         with:
           path-to-profile: coverage-pebble.out
-          flag-name: pebble-${{ matrix.go-version }}
+          flag-name: pebble-${{ matrix.name }}
           parallel: true
 
   test-boulder:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        go-version: [ '1.11', 'stable' ]
+        include:
+          - name: minimum
+            go-version-file: go.mod
+          - name: stable
+            go-version: stable
     steps:
       - uses: actions/checkout@v3
-      - name: Set up Go
+      - name: Set up Go (${{ matrix.name }})
         uses: actions/setup-go@v3
         with:
           go-version: ${{ matrix.go-version }}
-      - name: make boulder ${{ matrix.go-version }}
+          go-version-file: ${{ matrix.go-version-file }}
+      - name: make boulder (${{ matrix.name }})
         run: make boulder
-      - name: Send boulder coverage ${{ matrix.go-version }}
+      - name: Send boulder coverage (${{ matrix.name }})
         uses: shogo82148/actions-goveralls@v1
         with:
           path-to-profile: coverage-boulder.out
-          flag-name: boulder-${{ matrix.go-version }}
+          flag-name: boulder-${{ matrix.name }}
           parallel: true
 
   finish:

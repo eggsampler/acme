@@ -1,5 +1,4 @@
 //go:build ignore
-// +build ignore
 
 // this example tests the asynchronous order status and fetching renewal information
 // has been tested using the following,
