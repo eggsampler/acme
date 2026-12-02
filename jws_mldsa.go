@@ -5,14 +5,22 @@ package acme
 import (
 	"crypto"
 	"crypto/mldsa"
+	"crypto/rand"
 	"encoding/base64"
 	"fmt"
 )
 
+// maybeMLDSASign signs message with key if key's public key is ML-DSA.
+// Like the RSA and ECDSA cases in jwsSign, it switches on the public key, so
+// any crypto.Signer that holds an ML-DSA key works (for example an HSM or KMS
+// signer), not only *mldsa.PrivateKey.
 func maybeMLDSASign(key crypto.Signer, message []byte) ([]byte, error) {
-	switch key.(type) {
-	case *mldsa.PrivateKey:
-		return key.Sign(nil, message, nil)
+	switch key.Public().(type) {
+	case *mldsa.PublicKey:
+		// crypto.Hash(0) asks for the message to be signed directly, with an
+		// empty context string, as RFC 9964 requires. It is passed instead of
+		// nil because some signers call opts.HashFunc() unconditionally.
+		return key.Sign(rand.Reader, message, crypto.Hash(0))
 	default:
 		return nil, ErrUnsupportedKey
 	}
