@@ -15,6 +15,45 @@ func EncodeDNS01KeyAuthorization(keyAuth string) string {
 	return base64.RawURLEncoding.EncodeToString(h[:])
 }
 
+// EncodeDNSPersist01AccountDigest encodes a dns-persist-01 TXT record value for the given issuer domain, account and domain.
+// An empty domain opts out of the domain correlation mitigation, so the record can be reused across domains.
+func EncodeDNSPersist01AccountDigest(issuerdomain string, account Account, domain string, iswild bool) string {
+	if domain == "" {
+		domain = "*"
+	}
+	// the domain length must be a single octet, which %c does not give for lengths of 128 and above
+	prehash := make([]byte, 0, 1+len(domain)+len(account.Thumbprint)+len(account.URL))
+	prehash = append(prehash, byte(len(domain)))
+	prehash = append(prehash, domain...)
+	prehash = append(prehash, account.Thumbprint...)
+	prehash = append(prehash, account.URL...)
+	h := sha256.Sum256(prehash)
+	digest := "sha-256/" + base64.RawURLEncoding.EncodeToString(h[:])
+	if iswild {
+		return fmt.Sprintf("%s; accountdigest=%s; policy=wildcard", issuerdomain, digest)
+	}
+	return fmt.Sprintf("%s; accountdigest=%s", issuerdomain, digest)
+}
+
+// CraftDNSPersistTXTRecord is a helper function that crafts a dns-persist-01 TXT record value valid for the authorization's domain.
+// It uses the first issuer domain name from the authorization's challenge, or from the directory if the authorization has none.
+func (c Client) CraftDNSPersistTXTRecord(account Account, auth Authorization) (string, error) {
+	var issuerDomains []string
+	for _, chal := range auth.Challenges {
+		if chal.Type == ChallengeTypeDNSPersist01 && len(chal.IssuerDomainNames) > 0 {
+			issuerDomains = chal.IssuerDomainNames
+			break
+		}
+	}
+	if len(issuerDomains) == 0 {
+		issuerDomains = c.dir.Meta.IssuerDomainNames
+	}
+	if len(issuerDomains) == 0 {
+		return "", errors.New("acme: no issuer domain names in the dns-persist-01 challenge or the directory")
+	}
+	return EncodeDNSPersist01AccountDigest(issuerDomains[0], account, auth.Identifier.Value, auth.Wildcard), nil
+}
+
 // Helper function to determine whether a challenge is "finished" by its status.
 func checkUpdatedChallengeStatus(challenge Challenge) (bool, error) {
 	switch challenge.Status {
