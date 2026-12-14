@@ -17,6 +17,7 @@ func EncodeDNS01KeyAuthorization(keyAuth string) string {
 
 // EncodeDNSPersist01AccountDigest encodes a dns-persist-01 TXT record value for the given issuer domain, account and domain.
 // An empty domain opts out of the domain correlation mitigation, so the record can be reused across domains.
+// this does not encode persistuntil by itself, but you can use it by appending "; persistuntil=int(timestamp)"
 func EncodeDNSPersist01AccountDigest(issuerdomain string, account Account, domain string, iswild bool) string {
 	if domain == "" {
 		domain = "*"
@@ -84,9 +85,16 @@ func checkUpdatedChallengeStatus(challenge Challenge) (bool, error) {
 	}
 }
 
-// UpdateChallenge responds to a challenge to indicate to the server to complete the challenge.
-func (c Client) UpdateChallenge(account Account, challenge Challenge) (Challenge, error) {
-	resp, err := c.post(challenge.URL, account.URL, account.PrivateKey, struct{}{}, &challenge, http.StatusOK)
+// ChallengePayload represents optional fields that an ACME server may expect when responding to a challenge.
+type ChallengePayload struct {
+	// AncestorDomain requests ACME server to use persist record at ancestor domain to validate subdomain in ident.
+	AncestorDomain string `json:"ancestorDomain,omitempty"`
+}
+
+// UpdateChallengeWithPayload notifies the server that a challenge is ready for
+// validation, including custom parameters in the JWS request payload.
+func (c Client) UpdateChallengeWithPayload(account Account, challenge Challenge, payload interface{}) (Challenge, error) {
+	resp, err := c.post(challenge.URL, account.URL, account.PrivateKey, payload, &challenge, http.StatusOK)
 	if err != nil {
 		return challenge, err
 	}
@@ -124,6 +132,11 @@ func (c Client) UpdateChallenge(account Account, challenge Challenge) (Challenge
 			return challenge, err
 		}
 	}
+}
+
+// UpdateChallenge responds to a challenge to indicate to the server to complete the challenge.
+func (c Client) UpdateChallenge(account Account, challenge Challenge) (Challenge, error) {
+	return c.UpdateChallengeWithPayload(account, challenge, struct{}{})
 }
 
 // FetchChallenge fetches an existing challenge from the given url.

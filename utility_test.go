@@ -438,6 +438,17 @@ func preChallenge(acct Account, auth Authorization, chal Challenge) {
 		}
 		doPost("set-txt", setReq)
 
+	case ChallengeTypeDNSPersist01:
+		record, _ := testClient.CraftDNSPersistTXTRecord(acct, auth)
+		setReq := struct {
+			Host  string `json:"host"`
+			Value string `json:"value"`
+		}{
+			Host:  "_validation-persist." + auth.Identifier.Value + ".",
+			Value: record,
+		}
+		doPost("set-txt", setReq)
+
 	case ChallengeTypeHTTP01:
 		addReq := struct {
 			Token   string `json:"token"`
@@ -486,6 +497,14 @@ func postChallenge(acct Account, auth Authorization, chal Challenge) {
 		}
 		doPost("clear-txt", clearReq)
 
+	case ChallengeTypeDNSPersist01:
+		host := "_validation-persist." + auth.Identifier.Value + "."
+		clearReq := struct {
+			Host string `json:"host"`
+		}{
+			Host: host,
+		}
+		doPost("clear-txt", clearReq)
 	case ChallengeTypeHTTP01:
 		delReq := struct {
 			Token string `json:"token"`
